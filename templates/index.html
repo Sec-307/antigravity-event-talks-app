@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Browse the latest BigQuery release notes fetched live from the official Google Cloud feed." />
+  <title>BigQuery Release Notes Viewer</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/css/style.css" />
+</head>
+<body>
+  <!-- ─── Header ─────────────────────────────────────────────── -->
+  <header class="site-header">
+    <div class="header-inner">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="36" height="36" viewBox="0 0 36 36" fill="none">
+            <rect width="36" height="36" rx="8" fill="url(#brand-grad)"/>
+            <path d="M10 22 L18 10 L26 22 H20 L18 18 L16 22Z" fill="white" opacity="0.9"/>
+            <path d="M13 26 H23 L21 22 H15Z" fill="white" opacity="0.6"/>
+            <defs>
+              <linearGradient id="brand-grad" x1="0" y1="0" x2="36" y2="36" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#1a73e8"/>
+                <stop offset="100%" stop-color="#0d47a1"/>
+              </linearGradient>
+            </defs>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1 class="brand-title">BigQuery Release Notes</h1>
+          <p class="brand-sub">Live feed from Google Cloud</p>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <span id="last-updated" class="last-updated" aria-live="polite"></span>
+        <button id="refresh-btn" class="btn-refresh" aria-label="Refresh release notes">
+          <span class="spinner" id="spinner" aria-hidden="true"></span>
+          <svg id="refresh-icon" class="refresh-icon" width="18" height="18" viewBox="0 0 24 24" fill="none"
+               stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M23 4v6h-6"/>
+            <path d="M1 20v-6h6"/>
+            <path d="M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15"/>
+          </svg>
+          <span class="btn-label">Refresh</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ─── Main content ────────────────────────────────────────── -->
+  <main class="main-content" id="main-content">
+    <!-- Stats bar -->
+    <div class="stats-bar" id="stats-bar" hidden>
+      <div class="stat-chip">
+        <span class="stat-label">Entries loaded</span>
+        <span class="stat-value" id="stat-count">—</span>
+      </div>
+      <div class="stat-chip">
+        <span class="stat-label">Feed updated</span>
+        <span class="stat-value" id="stat-updated">—</span>
+      </div>
+    </div>
+
+    <!-- Empty / error / loading states -->
+    <div id="empty-state" class="empty-state">
+      <div class="empty-icon" aria-hidden="true">
+        <svg width="64" height="64" viewBox="0 0 64 64" fill="none">
+          <circle cx="32" cy="32" r="30" stroke="currentColor" stroke-width="1.5" opacity="0.3"/>
+          <path d="M20 36 L32 20 L44 36 H38 L32 28 L26 36Z" fill="currentColor" opacity="0.5"/>
+          <path d="M23 44 H41 L38 36 H26Z" fill="currentColor" opacity="0.3"/>
+        </svg>
+      </div>
+      <p class="empty-title">No release notes loaded</p>
+      <p class="empty-sub">Click <strong>Refresh</strong> to fetch the latest BigQuery updates from Google Cloud.</p>
+    </div>
+
+    <div id="error-state" class="error-state" hidden>
+      <div class="error-icon" aria-hidden="true">⚠️</div>
+      <p class="error-title">Failed to load release notes</p>
+      <p class="error-msg" id="error-msg"></p>
+      <button class="btn-retry" onclick="fetchReleaseNotes()">Try again</button>
+    </div>
+
+    <!-- Cards container -->
+    <div id="cards-container" class="cards-container" role="list" aria-label="BigQuery release notes"></div>
+  </main>
+
+  <!-- ─── Tweet Modal ──────────────────────────────────────────── -->
+  <div id="tweet-modal" class="modal-overlay" hidden role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div class="modal-title-row">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" class="x-icon">
+            <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-4.714-6.231-5.401 6.231H2.744l7.73-8.835L1.254 2.25H8.08l4.253 5.622zm-1.161 17.52h1.833L7.084 4.126H5.117z"/>
+          </svg>
+          <h2 id="modal-title">Tweet this update</h2>
+        </div>
+        <button id="modal-close" class="modal-close" aria-label="Close tweet modal">✕</button>
+      </div>
+
+      <div class="tweet-preview">
+        <label class="tweet-label" for="tweet-text">Edit your tweet</label>
+        <textarea id="tweet-text" class="tweet-textarea" rows="5" maxlength="280"
+                  aria-describedby="char-counter"></textarea>
+        <div class="tweet-footer-bar">
+          <span id="char-counter" class="char-counter">0 / 280</span>
+          <a id="tweet-link" class="btn-tweet" href="#" target="_blank" rel="noopener noreferrer"
+             aria-label="Post tweet on X (Twitter)">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-4.714-6.231-5.401 6.231H2.744l7.73-8.835L1.254 2.25H8.08l4.253 5.622zm-1.161 17.52h1.833L7.084 4.126H5.117z"/>
+            </svg>
+            Post on X
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/static/js/app.js"></script>
+</body>
+</html>
